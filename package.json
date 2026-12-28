@@ -1,0 +1,8 @@
+{
+  "name": "northline-flight",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "vite --host 127.0.0.1 --port 4173" },
+  "dependencies": { "three": "0.169.0" },
+  "devDependencies": { "vite": "^6.0.0" }
+}

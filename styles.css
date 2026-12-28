@@ -1,0 +1,134 @@
+:root {
+  color-scheme: dark;
+  --paper: #f0e9db;
+  --muted: #c0cbd0;
+  --accent: #f18b59;
+  --line: rgba(236, 230, 217, .23);
+  --mono: "DM Mono", monospace;
+  --sans: Manrope, Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; background: #14232d; }
+body { margin: 0; color: var(--paper); font-family: var(--sans); overflow-x: hidden; }
+a, button { -webkit-tap-highlight-color: transparent; }
+a { color: inherit; }
+button { font: inherit; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 5px; }
+.sky, .sky-layer, #flight-canvas, .scene-shade, .grain { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.sky { z-index: 0; overflow: hidden; background: #223644; }
+.sky-layer { opacity: 0; transition: opacity 1.1s ease; }
+.sky-layer.dawn {
+  background: radial-gradient(ellipse at 76% 27%, rgba(249,197,147,.65), rgba(197,151,119,.15) 19%, transparent 39%),
+    linear-gradient(180deg, #213746 0%, #416272 37%, #84929a 62%, #465b65 82%, #253b45 100%);
+}
+.sky-layer.alpine {
+  background: radial-gradient(ellipse at 78% 24%, rgba(224,237,239,.52), transparent 28%),
+    linear-gradient(180deg, #173447 0%, #35677e 38%, #7898a6 64%, #344d5b 100%);
+}
+.sky-layer.dusk {
+  background: radial-gradient(ellipse at 75% 38%, rgba(255,179,115,.8), rgba(173,103,82,.28) 23%, transparent 43%),
+    linear-gradient(180deg, #292e41 0%, #73505a 38%, #c38a72 64%, #52414a 100%);
+}
+body[data-phase="0"] .dawn, body[data-phase="1"] .dawn,
+body[data-phase="2"] .alpine, body[data-phase="3"] .alpine,
+body[data-phase="4"] .dusk { opacity: 1; }
+.fallback-mountains { display: none; position: absolute; bottom: 0; width: 100%; height: 45%; }
+.scene-fallback .fallback-mountains { display: block; }
+.scene-fallback #flight-canvas { display: none; }
+.fallback-plane { display: none; position: fixed; z-index: 2; pointer-events: none; width: min(36vw, 440px); right: 8vw; top: 38%; }
+.scene-fallback .fallback-plane { display: block; }
+#flight-canvas { z-index: 2; display: block; }
+.scene-shade {
+  z-index: 3;
+  background: linear-gradient(90deg, rgba(12,25,34,.78) 0%, rgba(15,29,39,.5) 33%, rgba(17,30,38,.12) 58%, transparent 80%),
+    linear-gradient(0deg, rgba(13,25,32,.57), transparent 25%, transparent 75%, rgba(13,25,32,.22));
+}
+.grain {
+  z-index: 7; opacity: .075;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+}
+.topbar {
+  position: fixed; z-index: 10; top: 0; left: 0; width: 100%;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 22px 4.3vw; border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(16,30,39,.4), rgba(16,30,39,.12));
+}
+.wordmark, .topbar nav, .eyebrow, .scroll-link, .coordinates, .chapter-rule, .specs dt, .flight-hud {
+  font-family: var(--mono); letter-spacing: .11em;
+}
+.wordmark { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-size: 12px; }
+.wordmark small { color: #c3c6bd; font-size: 10px; }
+.mark { display: grid; place-items: center; width: 27px; height: 27px; border: 1px solid var(--accent); border-radius: 50%; color: var(--accent); font: 700 14px var(--sans); }
+.topbar nav { display: flex; align-items: center; gap: 24px; font-size: 10px; }
+.topbar nav a { text-decoration: none; }
+.topbar nav a span { color: var(--accent); margin-left: 4px; }
+.topbar button { border: 1px solid var(--line); background: rgba(19,34,43,.35); color: var(--paper); border-radius: 30px; padding: 9px 13px; cursor: pointer; font: 10px var(--mono); letter-spacing: .06em; }
+.topbar button:hover, .scroll-link:hover .circle { border-color: var(--accent); color: var(--accent); }
+main { position: relative; z-index: 5; pointer-events: none; }
+.chapter {
+  position: relative; min-height: 100vh; min-height: 100svh;
+  display: flex; align-items: center;
+  padding: 110px 8.2vw 100px;
+}
+.chapter-copy { width: min(53vw, 680px); pointer-events: auto; }
+.eyebrow { margin: 0 0 22px; font-size: 10px; color: #d3d9d8; }
+.eyebrow b { color: var(--accent); font-weight: 500; }
+h1, h2 { margin: 0; font-size: clamp(62px, 8.4vw, 138px); line-height: .91; font-weight: 600; letter-spacing: -.065em; word-spacing: .06em; }
+h2 { font-size: clamp(60px, 7.5vw, 114px); }
+h1 em, h2 em { font-style: normal; color: var(--accent); }
+.intro { max-width: 390px; margin: 27px 0; font-size: clamp(14px, 1.2vw, 18px); line-height: 1.7; color: #d2d9d9; }
+.scroll-link { display: inline-flex; align-items: center; gap: 13px; text-decoration: none; font-size: 10px; }
+.circle { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 50%; color: var(--accent); font: 18px var(--sans); transition: border-color .2s, color .2s; }
+.coordinates { position: absolute; left: 4.3vw; bottom: 25px; color: #c1cbcb; font-size: 9px; }
+.chapter-rule { display: flex; justify-content: space-between; max-width: 350px; padding: 14px 0; border-top: 1px solid var(--line); font-size: 10px; color: #bcc8cb; }
+.chapter-rule strong { color: var(--accent); font-weight: 500; }
+.specs { max-width: 400px; margin: 30px 0 0; }
+.specs div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
+.specs dt { font-size: 9px; color: #bbc7ca; }
+.specs dd { margin: 0; font-size: 13px; }
+.flight-hud {
+  position: fixed; z-index: 6; right: 4.3vw; bottom: 25px; width: 224px;
+  padding: 13px 15px 9px; border: 1px solid rgba(231,233,218,.27); border-radius: 5px;
+  background: rgba(18,34,44,.72); backdrop-filter: blur(12px); pointer-events: none;
+  color: #e2e9e5;
+}
+.hud-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 8px; letter-spacing: .07em; }
+.hud-head i { display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: #a9c9a0; box-shadow: 0 0 8px #a9c9a0; }
+.hud-head b { font-weight: 400; color: var(--accent); }
+.route-map { width: 100%; height: 57px; display: block; color: #91a6af; margin: 5px 0; }
+.hud-readings { display: flex; gap: 22px; border-top: 1px solid var(--line); padding-top: 8px; }
+.hud-readings div { flex: 1; }
+.hud-readings small, .hud-readings strong { display: block; }
+.hud-readings small, .flight-hud p { font-size: 8px; font-weight: 400; color: #a5b4ba; }
+.hud-readings strong { margin-top: 3px; font-size: 15px; font-weight: 500; letter-spacing: 0; }
+.hud-readings i { font-size: 9px; font-style: normal; color: var(--accent); }
+.flight-hud p { margin: 7px 0 0; letter-spacing: .08em; }
+.progress-track { position: fixed; z-index: 12; top: 0; left: 0; width: 100%; height: 2px; pointer-events: none; }
+.progress-bar { height: 100%; width: 0; background: var(--accent); }
+@media (max-width: 700px) {
+  .fallback-plane { width: 62vw; right: 12vw; top: 46%; }
+  .topbar { padding: 16px 5vw; }
+  .wordmark { font-size: 10px; }
+  .wordmark small, .topbar nav a { display: none; }
+  .topbar nav { gap: 8px; }
+  .topbar button { font-size: 9px; padding: 8px 10px; }
+  .chapter { align-items: flex-start; padding: 15vh 7vw 105px; }
+  .chapter-copy { width: 100%; }
+  h1, h2 { font-size: clamp(54px, 14vw, 88px); }
+  .eyebrow { margin-bottom: 16px; font-size: 9px; }
+  .intro { max-width: 290px; margin: 17px 0; font-size: 13px; }
+  .scene-shade { background: linear-gradient(180deg, rgba(12,25,34,.69), rgba(12,25,34,.34) 42%, transparent 65%, rgba(12,25,34,.5)); }
+  .coordinates { display: none; }
+  .flight-hud { right: 5vw; bottom: 15px; width: 153px; padding: 8px 10px; }
+  .route-map { display: none; }
+  .hud-head { font-size: 7px; }
+  .hud-readings { margin-top: 6px; gap: 8px; padding-top: 5px; }
+  .hud-readings strong { font-size: 12px; }
+  .flight-hud p { display: none; }
+  .specs { max-width: 270px; margin-top: 14px; }
+  .specs div { padding: 6px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}

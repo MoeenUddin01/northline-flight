@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14232d">
+  <title>Northline — An Alpine Flight</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="importmap">
+    {"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}
+  </script>
+</head>
+<body data-phase="0">
+  <div class="sky" aria-hidden="true">
+    <div class="sky-layer dawn"></div><div class="sky-layer alpine"></div><div class="sky-layer dusk"></div>
+    <svg class="fallback-mountains" viewBox="0 0 1440 420" preserveAspectRatio="none">
+      <path fill="#344d59" d="M0 260 110 184 180 211 310 89 390 172 490 107 580 194 700 71 800 171 920 102 1040 190 1180 77 1300 177 1440 124V420H0Z"/>
+      <path fill="#233b47" d="M0 313 150 240 245 280 380 177 470 251 600 213 730 267 855 181 965 246 1080 204 1210 279 1330 211 1440 250V420H0Z"/>
+    </svg>
+  </div>
+  <canvas id="flight-canvas" aria-label="Animated 3D biplane above an alpine landscape"></canvas>
+  <svg class="fallback-plane" viewBox="0 0 360 230" aria-label="Illustration of a vintage biplane" role="img">
+    <g stroke="#26343b" stroke-width="5" stroke-linecap="round">
+      <path d="M91 112 88 169 M180 105 177 164 M91 112 177 164 M180 105 88 169" fill="none"/>
+      <path d="m147 135 15 42 35-41 M162 177l35-41" fill="none"/>
+    </g>
+    <path d="m35 107 24-38 17 42" fill="#cb5838"/>
+    <path d="M34 112 Q93 89 226 87 Q254 88 264 107 Q242 127 182 131 L64 129Z" fill="#dfc8a1"/>
+    <path d="m29 111 38-12 23 7-43 15Z" fill="#d0603c"/>
+    <path d="M83 87 Q84 71 105 68 L284 44 Q299 43 304 54 L109 87Z" fill="#d9613d"/>
+    <path d="M80 157 Q82 146 102 142 L277 115 Q291 114 295 125 L105 158Z" fill="#bd4e33"/>
+    <path d="M137 94 Q147 77 165 87 L177 94Z" fill="#35454c"/>
+    <ellipse cx="252" cy="107" rx="20" ry="23" fill="#29353c"/>
+    <path d="M268 91 Q290 107 268 123Z" fill="#d65b39"/>
+    <path d="m288 69 5 76" stroke="#27343a" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="289" cy="107" r="7" fill="#c99b5c"/>
+    <g fill="#27343a" stroke="#52616a" stroke-width="3"><circle cx="161" cy="179" r="12"/><circle cx="194" cy="172" r="11"/></g>
+  </svg>
+  <div class="scene-shade" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="wordmark" href="#top" aria-label="Northline home"><span class="mark">N</span><span>NORTHLINE <small>/ FLIGHT CO.</small></span></a>
+    <nav aria-label="Main navigation">
+      <a href="#flight-log">FLIGHT LOG <span>↗</span></a>
+      <button id="motion-toggle" type="button" aria-pressed="false">Ⅱ <span>PAUSE MOTION</span></button>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="chapter hero" data-phase="0">
+      <div class="chapter-copy">
+        <p class="eyebrow"><b>01 / 05</b> &nbsp; NORTHLINE FLIGHT STUDY</p>
+        <h1>Above the<br><em>horizon.</em></h1>
+        <p class="intro">An immersive journey through the skies in a vintage-inspired biplane.</p>
+        <a class="scroll-link" href="#story"><span class="circle">↓</span> SCROLL TO TAKE FLIGHT</a>
+      </div>
+      <div class="coordinates">N 46° 51′ 09″ &nbsp; / &nbsp; E 09° 31′ 12″</div>
+    </section>
+    <section class="chapter" id="story" data-phase="1">
+      <div class="chapter-copy">
+        <p class="eyebrow"><b>02 / 05</b> &nbsp; DEPARTURE</p>
+        <h2>From runway<br>to <em>sky.</em></h2>
+        <p class="intro">Leave the airfield behind. Watch the wings lift and the hangars recede as the aircraft climbs.</p>
+        <div class="chapter-rule"><span>FLIGHT PHASE</span><strong>CLIMB</strong></div>
+      </div>
+    </section>
+    <section class="chapter" id="flight-log" data-phase="2">
+      <div class="chapter-copy">
+        <p class="eyebrow"><b>03 / 05</b> &nbsp; FLIGHT LOG</p>
+        <h2>Across the<br><em>Alps.</em></h2>
+        <p class="intro">Follow the route over layered ridgelines and through drifting clouds. The aircraft banks with the changing course.</p>
+        <div class="chapter-rule"><span>FLIGHT PHASE</span><strong>CRUISE</strong></div>
+      </div>
+    </section>
+    <section class="chapter" id="aircraft" data-phase="3">
+      <div class="chapter-copy">
+        <p class="eyebrow"><b>04 / 05</b> &nbsp; AIRCRAFT PROFILE</p>
+        <h2>The <em>Pioneer.</em></h2>
+        <p class="intro">A stylized open-cockpit biplane, built with fabric-covered wings, exposed struts and a single propeller.</p>
+        <dl class="specs">
+          <div><dt>CONFIGURATION</dt><dd>Biplane</dd></div>
+          <div><dt>WING STRUCTURE</dt><dd>Braced</dd></div>
+          <div><dt>PROPULSION</dt><dd>Single propeller</dd></div>
+        </dl>
+      </div>
+    </section>
+    <section class="chapter" id="approach" data-phase="4">
+      <div class="chapter-copy">
+        <p class="eyebrow"><b>05 / 05</b> &nbsp; FINAL APPROACH</p>
+        <h2>Back to<br><em>earth.</em></h2>
+        <p class="intro">The route returns to the airfield as the light fades over the mountains.</p>
+        <a class="scroll-link" href="#top"><span class="circle">↑</span> RESTART FLIGHT</a>
+      </div>
+    </section>
+  </main>
+
+  <aside class="flight-hud" aria-label="Illustrative flight instruments">
+    <div class="hud-head"><span><i></i> FLIGHT TELEMETRY</span><b id="hud-phase">STANDBY</b></div>
+    <svg class="route-map" viewBox="0 0 220 65" aria-label="Illustrative flight route">
+      <defs><pattern id="grid" width="18" height="16" patternUnits="userSpaceOnUse"><path d="M18 0H0V16" fill="none" stroke="currentColor" stroke-width=".5"/></pattern></defs>
+      <rect width="220" height="65" fill="url(#grid)" opacity=".4"/>
+      <path id="route" d="M8 51 C37 55 38 18 70 25 S108 48 134 26 S173 9 210 13" fill="none" stroke="#d6a47a" stroke-width="1.5" stroke-dasharray="3 3"/>
+      <circle cx="8" cy="51" r="3" fill="#e4c09c"/><circle cx="210" cy="13" r="3" fill="#e4c09c"/>
+      <circle id="route-marker" cx="8" cy="51" r="4.5" fill="#f18150" stroke="#ffe1ba" stroke-width="1"/>
+    </svg>
+    <div class="hud-readings"><div><small>ALTITUDE</small><strong id="altitude">1,200 <i>FT</i></strong></div><div><small>AIRSPEED</small><strong id="airspeed">0 <i>KT</i></strong></div></div>
+    <p>SIMULATED FLIGHT DATA</p>
+  </aside>
+  <div class="progress-track" aria-hidden="true"><div class="progress-bar"></div></div>
+  <script type="module" src="./script.js"></script>
+</body>
+</html>
