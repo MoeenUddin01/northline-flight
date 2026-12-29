@@ -23,7 +23,8 @@ export function createFlightScene(canvas) {
     hdr.dispose();
     pmrem.dispose();
   }, undefined, () => pmrem.dispose());
-  scene.add(new THREE.HemisphereLight(0xd4e8f5, 0x526171, 2.0));
+  const skyLight = new THREE.HemisphereLight(0xd4e8f5, 0x526171, 2.0);
+  scene.add(skyLight);
   const sun = new THREE.DirectionalLight(0xffd3a0, 3.6);
   sun.position.set(-5, 8, 5);
   scene.add(sun);
@@ -208,7 +209,8 @@ export function createFlightScene(canvas) {
   terrainGeometry.translate(0, 0, -46);
   const positions = terrainGeometry.attributes.position;
   const colors = [];
-  const low = new THREE.Color(0x314f58), mid = new THREE.Color(0x657b80), rock = new THREE.Color(0x899798), snow = new THREE.Color(0xd4dad6);
+  const low = new THREE.Color(0x286453), mid = new THREE.Color(0x718650), rock = new THREE.Color(0xa59a83), snow = new THREE.Color(0xe8edf0);
+  const autumn = new THREE.Color(0xba8542);
   for (let i = 0; i < positions.count; i++) {
     const x = positions.getX(i), z = positions.getZ(i);
     const depth = THREE.MathUtils.clamp((-z - 11) / 70, 0, 1);
@@ -221,6 +223,8 @@ export function createFlightScene(canvas) {
     height = THREE.MathUtils.lerp(height, -10.35, channel);
     positions.setY(i, height);
     const color = low.clone().lerp(mid, THREE.MathUtils.clamp((height + 10.5) / 5, 0, 1));
+    color.lerp(autumn, THREE.MathUtils.smoothstep(noise(x * 0.13 + 8, z * 0.13), 0.48, 0.8)
+      * (1 - THREE.MathUtils.smoothstep(height, -7.5, -5.5)) * 0.7);
     color.lerp(rock, THREE.MathUtils.clamp((height + 6) / 2.8, 0, 1));
     color.lerp(snow, THREE.MathUtils.clamp((height + 3.5) / 1.5, 0, 1));
     color.multiplyScalar(0.87 + noise(x * 0.7, z * 0.7) * 0.24);
@@ -257,6 +261,44 @@ export function createFlightScene(canvas) {
   };
   mesh(terrainGeometry, terrainMaterial, landscape);
 
+  // Instanced, tiered conifers follow the lower slopes and leave the shores open.
+  const treeTiers = [];
+  for (const [radius, height, y] of [[0.27, 0.48, 0.31], [0.21, 0.43, 0.55], [0.14, 0.37, 0.76]]) {
+    const tier = new THREE.ConeGeometry(radius, height, 6);
+    tier.translate(0, y, 0);
+    treeTiers.push(tier);
+  }
+  const treeGeometry = mergeGeometries(treeTiers);
+  treeTiers.forEach(tier => tier.dispose());
+  const treeSites = [];
+  for (let i = 0; i < positions.count; i += 2) {
+    const x = positions.getX(i), y = positions.getY(i), z = positions.getZ(i);
+    if (z > -14 || z < -53 || y < -10.05 || y > -6.6 || normals.getY(i) < 0.72) continue;
+    if (Math.abs(z - riverZ(x)) < riverWidth(x) * 2.5) continue;
+    const density = noise(x * 0.24 + 4, z * 0.24);
+    if (hash(x * 3, z * 3) > density * 0.78) continue;
+    treeSites.push({ x, y, z, density });
+  }
+  const forest = new THREE.InstancedMesh(treeGeometry,
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true }), treeSites.length);
+  const treeTransform = new THREE.Object3D();
+  const spruce = new THREE.Color(0x287451), fir = new THREE.Color(0x57905b);
+  const gold = new THREE.Color(0xd8993e), copper = new THREE.Color(0xb65e35);
+  treeSites.forEach(({ x, y, z, density }, i) => {
+    const size = 0.48 + hash(x + 2, z) * 0.65;
+    treeTransform.position.set(x, y - 0.05, z);
+    treeTransform.rotation.y = hash(z, x) * Math.PI * 2;
+    treeTransform.scale.set(size * (0.8 + density * 0.3), size, size * (0.8 + density * 0.3));
+    treeTransform.updateMatrix();
+    forest.setMatrixAt(i, treeTransform.matrix);
+    const patch = noise(x * 0.13 + 8, z * 0.13);
+    const color = patch > 0.6
+      ? gold.clone().lerp(copper, hash(x, z))
+      : spruce.clone().lerp(fir, hash(x, z));
+    forest.setColorAt(i, color);
+  });
+  landscape.add(forest);
+
   // A single planar reflection covers both the river and the lake.
   const waterVertices = [], waterIndices = [];
   for (let i = 0; i <= 240; i++) {
@@ -287,11 +329,11 @@ export function createFlightScene(canvas) {
         vec4 base = texture2D(tDiffuse, uv + vec2(ripple * 0.0008, ripple * 0.0015));
       `).replace(
       'gl_FragColor = vec4( blendOverlay( base.rgb, color ), 1.0 );',
-      'gl_FragColor = vec4( mix( color * 0.7, base.rgb, 0.48 ) + ripple * 0.003, 1.0 );'
+      'gl_FragColor = vec4( mix( color * 0.85, base.rgb, 0.55 ) + ripple * 0.004, 1.0 );'
     )
   };
   const water = new Reflector(waterGeometry, {
-    color: 0x638e99, textureWidth: 384, textureHeight: 256, clipBias: 0.003,
+    color: 0x43b5ac, textureWidth: 384, textureHeight: 256, clipBias: 0.003,
     multisample: 0, shader: waterShader
   });
   water.rotation.x = -Math.PI / 2;
@@ -438,7 +480,8 @@ export function createFlightScene(canvas) {
   }
   const traffic = [
     { x: 3.8, y: 1.2, z: -14, scale: 0.38, speed: 0.85 },
-    { x: -1.8, y: 2.2, z: -23, scale: 0.29, speed: 0.62 }
+    { x: 1.8, y: 1.9, z: -16, scale: 0.34, speed: 0.85 },
+    { x: 1.8, y: 0.55, z: -12.5, scale: 0.34, speed: 0.85 }
   ].map(route => {
     const plane = aircraft.clone(true);
     plane.traverse(part => {
@@ -518,6 +561,12 @@ export function createFlightScene(canvas) {
   const desiredLook = new THREE.Vector3();
   let previousTime = 0;
   let cameraReady = false;
+  const sunrise = new THREE.Color(0xffb56d);
+  const daylight = new THREE.Color(0xffe8c8);
+  const sunset = new THREE.Color(0xff9465);
+  const skyMorning = new THREE.Color(0xffe1c1);
+  const skyDay = new THREE.Color(0xc8e8ff);
+  const skyEvening = new THREE.Color(0xf1b5bc);
   const shadowCanvas = document.createElement('canvas');
   shadowCanvas.width = shadowCanvas.height = 128;
   const shadowContext = shadowCanvas.getContext('2d');
@@ -540,6 +589,11 @@ export function createFlightScene(canvas) {
     const mobile = window.innerWidth < 700;
     const scale = mobile ? Math.min(0.66, 0.95 * window.innerWidth / window.innerHeight) : 0.88;
     const opening = 1 - THREE.MathUtils.smoothstep(flight, 0.02, 0.85);
+    const daylightAmount = THREE.MathUtils.smoothstep(flight, 0.02, 0.4);
+    const eveningAmount = THREE.MathUtils.smoothstep(flight, 0.68, 1);
+    sun.color.copy(sunrise).lerp(daylight, daylightAmount).lerp(sunset, eveningAmount);
+    sun.position.set(-5 + flight * 8, 5 + Math.sin(flight * Math.PI) * 4, 5 - flight * 3);
+    skyLight.color.copy(skyMorning).lerp(skyDay, daylightAmount).lerp(skyEvening, eveningAmount);
     aircraft.position.set(
       THREE.MathUtils.lerp(mobile ? -0.12 : 1.3, mobile ? 0.18 : 2.35, flight),
       -0.18 + altitude * 1.35 - (mobile ? 0.85 : 0),
@@ -552,7 +606,8 @@ export function createFlightScene(canvas) {
     propBlur.visible = motion;
     traffic.forEach(({ plane, prop, x, y, z, speed }, i) => {
       // Wrap well outside the camera frustum so aircraft enter and leave naturally.
-      const travel = ((x + time * speed + 48) % 96) - 48;
+      const leader = ((3.8 + time * speed + 23) % 46) - 23;
+      const travel = leader + x - 3.8;
       plane.position.set(
         travel - flight * 5,
         y + Math.sin(time * 0.6 + i * 2) * 0.12,
@@ -598,9 +653,10 @@ export function createFlightScene(canvas) {
     contactShadow.scale.setScalar(scale * (1 + altitude * 0.2));
     contactShadow.material.opacity = airfieldStrength * (1 - altitude * 0.65);
     desiredCamera.set(
-      pointerX * 0.2 + flight * 0.12 + profile * 0.55 - bank * 0.28,
-      1.45 + pointerY * 0.13 + Math.abs(bank) * 0.14,
-      9.5 - Math.sin(flight * Math.PI) * 0.24 - profile * (mobile ? 0 : 1.35)
+      pointerX * 0.2 + flight * 0.12 + profile * 0.55 - bank * 0.28
+        + Math.sin(flight * Math.PI * 2) * (mobile ? 0.15 : 0.8),
+      1.45 + pointerY * 0.13 + Math.abs(bank) * 0.14 + Math.sin(flight * Math.PI) * 0.32,
+      9.5 - Math.sin(flight * Math.PI) * 0.55 - profile * (mobile ? 0 : 1.35)
     );
     desiredLook.set(mobile ? 0 : profile * 0.4, bank * 0.09, 0);
     const dt = Math.max(0, Math.min(0.05, time - previousTime));

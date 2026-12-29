@@ -18,16 +18,16 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .sky { z-index: 0; overflow: hidden; background: #223644; }
 .sky-layer { opacity: 0; transition: opacity 1.1s ease; }
 .sky-layer.dawn {
-  background: radial-gradient(ellipse at 76% 27%, rgba(249,197,147,.65), rgba(197,151,119,.15) 19%, transparent 39%),
-    linear-gradient(180deg, #213746 0%, #416272 37%, #84929a 62%, #465b65 82%, #253b45 100%);
+  background: radial-gradient(ellipse at 76% 27%, rgba(255,215,151,.92), rgba(244,146,103,.45) 18%, transparent 42%),
+    linear-gradient(180deg, #233f60 0%, #557c99 34%, #e3a080 62%, #666e78 82%, #253b45 100%);
 }
 .sky-layer.alpine {
-  background: radial-gradient(ellipse at 78% 24%, rgba(224,237,239,.52), transparent 28%),
-    linear-gradient(180deg, #173447 0%, #35677e 38%, #7898a6 64%, #344d5b 100%);
+  background: radial-gradient(ellipse at 78% 24%, rgba(224,244,255,.64), transparent 28%),
+    linear-gradient(180deg, #20517a 0%, #398ab1 38%, #8bbfc8 64%, #344d5b 100%);
 }
 .sky-layer.dusk {
-  background: radial-gradient(ellipse at 75% 38%, rgba(255,179,115,.8), rgba(173,103,82,.28) 23%, transparent 43%),
-    linear-gradient(180deg, #292e41 0%, #73505a 38%, #c38a72 64%, #52414a 100%);
+  background: radial-gradient(ellipse at 75% 38%, rgba(255,195,115,.95), rgba(234,105,91,.42) 23%, transparent 43%),
+    linear-gradient(180deg, #353457 0%, #965b79 38%, #e59b78 64%, #52414a 100%);
 }
 body[data-phase="0"] .dawn, body[data-phase="1"] .dawn,
 body[data-phase="2"] .alpine, body[data-phase="3"] .alpine,
