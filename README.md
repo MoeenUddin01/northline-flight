@@ -26,8 +26,14 @@ The build is written to `dist/`. Asset credits are in
 
 ## Scene assets
 
-Alps Field and Rocky Terrain are local CC0 Poly Haven assets. The biplane,
-airfield and birds are procedural Three.js geometry in `scene.js`.
+The aircraft, hangars, balloon, airfield equipment, mountain range, vegetation,
+rocks and animated birds use locally stored, freely licensed models. Sky,
+lighting and ground textures also use CC0 source assets. See
+`ASSET_CREDITS.md` for the sources. To restore the downloads, run
+`python3 scripts/fetch-assets.py` with curl installed.
+
+The Three.js scene controls placement, flight, camera movement, lighting,
+terrain layout and visual effects.
 The water uses a low-resolution planar reflection updated every fourth
-render, with a tinted surface and subtle ripples. Static model parts are
-batched by material to reduce draw calls.
+render, with a tinted surface and subtle ripples. Repeated vegetation and
+stones are instanced to reduce draw calls.
