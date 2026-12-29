@@ -74,12 +74,12 @@ function frame(timestamp) {
     pointerY += (targetY - pointerY) * 0.04;
   } else position = target;
   const flight = smooth(0, 1, position);
-  const climb = smooth(0.02, 0.4, position) * (1 - smooth(0.69, 1, position));
+  const climb = smooth(0.075, 0.4, position) * (1 - smooth(0.69, 1, position));
   const bank = Math.sin(flight * Math.PI * 2) * 0.7
     * smooth(0.2, 0.42, position) * (1 - smooth(0.72, 0.91, position));
   const pitch = 0.16 * smooth(0.06, 0.17, position) * (1 - smooth(0.26, 0.42, position))
     - 0.12 * smooth(0.72, 0.88, position) * (1 - smooth(0.94, 1, position));
-  const airfieldStrength = Math.max(smooth(0.04, 0.13, position) * (1 - smooth(0.23, 0.4, position)), smooth(0.78, 0.97, position));
+  const airfieldStrength = Math.max(1 - smooth(0.23, 0.4, position), smooth(0.78, 0.97, position));
   const cloudStrength = 0.25 + 0.7 * smooth(0.18, 0.46, position) * (1 - smooth(0.67, 0.96, position));
   const profile = smooth(0.56, 0.7, position) * (1 - smooth(0.8, 0.94, position));
   if (scene) scene.render({

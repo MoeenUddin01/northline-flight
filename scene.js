@@ -318,7 +318,7 @@ export function createFlightScene(canvas) {
   fieldTexture.wrapS = fieldTexture.wrapT = THREE.RepeatWrapping;
   fieldTexture.repeat.set(9, 3);
   grass.map = fieldTexture;
-  mesh(new THREE.BoxGeometry(34, 0.12, 10), grass, airfield, [0, -0.1, -2.4]);
+  mesh(new THREE.PlaneGeometry(32, 8), grass, airfield, [0, -0.04, -2.4], [-Math.PI / 2, 0, 0]);
   mesh(new THREE.BoxGeometry(27, 0.045, 2.05), asphalt, airfield, [0, 0, 0]);
   for (let x = -12; x <= 12; x += 1.8) mesh(new THREE.BoxGeometry(0.85, 0.012, 0.06), markings, airfield, [x, 0.03, 0]);
   for (const z of [-0.91, 0.91]) mesh(new THREE.BoxGeometry(26, 0.012, 0.035), markings, airfield, [0, 0.03, z]);
@@ -492,6 +492,18 @@ export function createFlightScene(canvas) {
   const desiredLook = new THREE.Vector3();
   let previousTime = 0;
   let cameraReady = false;
+  const shadowCanvas = document.createElement('canvas');
+  shadowCanvas.width = shadowCanvas.height = 128;
+  const shadowContext = shadowCanvas.getContext('2d');
+  const shadowGradient = shadowContext.createRadialGradient(64, 64, 4, 64, 64, 62);
+  shadowGradient.addColorStop(0, 'rgba(15,22,26,0.55)');
+  shadowGradient.addColorStop(0.55, 'rgba(15,22,26,0.25)');
+  shadowGradient.addColorStop(1, 'rgba(15,22,26,0)');
+  shadowContext.fillStyle = shadowGradient;
+  shadowContext.fillRect(0, 0, 128, 128);
+  const contactShadow = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 3.6),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadowCanvas), transparent: true, depthWrite: false }));
+  scene.add(contactShadow);
   function resize() {
     const width = canvas.clientWidth || window.innerWidth, height = canvas.clientHeight || window.innerHeight;
     renderer.setSize(width, height, false);
@@ -504,11 +516,11 @@ export function createFlightScene(canvas) {
     const opening = 1 - THREE.MathUtils.smoothstep(flight, 0.02, 0.85);
     aircraft.position.set(
       THREE.MathUtils.lerp(mobile ? -0.12 : 1.3, mobile ? 0.18 : 2.35, flight),
-      -0.18 + altitude * 0.52 - (mobile ? 0.85 : 0) + opening * (mobile ? 0.25 : 1.35),
+      -0.18 + altitude * 1.35 - (mobile ? 0.85 : 0),
       -0.45 + flight * 0.22
     );
     aircraft.rotation.order = 'YXZ';
-    aircraft.rotation.set(bank * 0.72, -0.68 + Math.sin(flight * Math.PI) * 0.24, pitch, 'YXZ');
+    aircraft.rotation.set(bank * 0.72, -0.68 + Math.sin(flight * Math.PI) * 0.24 * altitude, pitch, 'YXZ');
     aircraft.scale.setScalar(scale);
     propeller.rotation.x = time * 26;
     propBlur.visible = motion;
@@ -530,15 +542,24 @@ export function createFlightScene(canvas) {
     // Align the runway with the aircraft's heading. The wheels meet it at
     // departure/arrival, and it recedes beneath the aircraft during climb.
     const heading = aircraft.rotation.y;
-    const runwayPosition = -8 + flight * 16;
+    const runwayPosition = flight < 0.5
+      ? -7 + 17 * THREE.MathUtils.smoothstep(flight, 0, 0.23)
+      : -10 + 20 * THREE.MathUtils.smoothstep(flight, 0.77, 1);
+    const groundY = -0.18 - (mobile ? 0.85 : 0) - 0.845 * scale - 0.025;
     airfield.position.set(
       aircraft.position.x - Math.cos(heading) * runwayPosition,
-      aircraft.position.y - 0.845 * scale - 0.025 - altitude * 2.8,
-      aircraft.position.z + Math.sin(heading) * runwayPosition - altitude * 4
+      groundY,
+      aircraft.position.z + Math.sin(heading) * runwayPosition
     );
     airfield.rotation.y = heading;
     airfield.visible = airfieldStrength > 0.025;
     fieldMaterials.forEach(m => { m.opacity = airfieldStrength; m.depthWrite = airfieldStrength > 0.95; });
+    contactShadow.visible = airfieldStrength > 0.025;
+    contactShadow.position.set(aircraft.position.x, groundY + 0.041, aircraft.position.z);
+    contactShadow.rotation.order = 'YXZ';
+    contactShadow.rotation.set(-Math.PI / 2, heading, 0, 'YXZ');
+    contactShadow.scale.setScalar(scale * (1 + altitude * 0.2));
+    contactShadow.material.opacity = airfieldStrength * (1 - altitude * 0.65);
     desiredCamera.set(
       pointerX * 0.2 + flight * 0.12 + profile * 0.55 - bank * 0.28,
       1.45 + pointerY * 0.13 + Math.abs(bank) * 0.14,
