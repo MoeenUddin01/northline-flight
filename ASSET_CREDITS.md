@@ -25,7 +25,7 @@ The source links are retained here for reference.
 - [Cloud Layers](https://polyhaven.com/a/cloud_layers) — sky panorama
 - [Rocky Terrain](https://polyhaven.com/a/rocky_terrain) — terrain textures
 - [Leafy Grass](https://polyhaven.com/a/leafy_grass) — airfield ground textures
-- [Boulder 01](https://polyhaven.com/a/boulder_01) by Rico Cilliers — foreground boulders
+- [Boulder 01](https://polyhaven.com/a/boulder_01) by Rico Cilliers — archived source, replaced in the scene by lighter stones
 
 The landscape layout, flight paths, camera, lighting and water reflections
 are controlled by the Three.js scene. The aircraft propeller is separated

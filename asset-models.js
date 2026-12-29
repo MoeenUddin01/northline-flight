@@ -4,10 +4,42 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 
 const loader = new GLTFLoader();
 const cache = new Map();
+const pending = [];
+const priority = ['airport-runway-lights.glb', 'aircraft-hangar.glb',
+  'alpine-mountain-range.glb', 'rainbow-hot-air-balloon.glb'];
+let enabled = false;
+let active = 0;
+
+function drain() {
+  if (!enabled) return;
+  pending.sort((a, b) => {
+    const rank = path => priority.includes(path) ? priority.indexOf(path) : priority.length;
+    return rank(a.path) - rank(b.path);
+  });
+  while (active < 2 && pending.length) {
+    const { path, resolve, reject } = pending.shift();
+    active++;
+    loader.loadAsync(`./assets/${path}`).then(resolve, reject).finally(() => {
+      active--;
+      drain();
+    });
+  }
+}
+
+// Keep the aircraft request ahead of background scenery on slow connections.
+export function enableSceneDetails() {
+  enabled = true;
+  drain();
+}
 
 export function loadModel(path) {
   if (!cache.has(path)) {
-    cache.set(path, loader.loadAsync(`./assets/${path}`));
+    if (path === 'vintage-biplane.glb') {
+      cache.set(path, loader.loadAsync(`./assets/${path}`));
+    } else {
+      cache.set(path, new Promise((resolve, reject) => pending.push({ path, resolve, reject })));
+      drain();
+    }
   }
   return cache.get(path);
 }

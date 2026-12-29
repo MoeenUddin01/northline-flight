@@ -30,10 +30,14 @@ The aircraft, hangars, balloon, airfield equipment, mountain range, vegetation,
 rocks and animated birds use locally stored, freely licensed models. Sky,
 lighting and ground textures also use CC0 source assets. See
 `ASSET_CREDITS.md` for the sources. To restore the downloads, run
-`python3 scripts/fetch-assets.py` with curl installed.
+`python3 scripts/fetch-assets.py` with curl installed. The checked-in assets
+are optimized for the web. After restoring downloads, run
+`python3 scripts/optimize-assets.py` with Pillow and ffmpeg installed to
+resize textures again.
 
 The Three.js scene controls placement, flight, camera movement, lighting,
 terrain layout and visual effects.
-The water uses a low-resolution planar reflection updated every fourth
-render, with a tinted surface and subtle ripples. Repeated vegetation and
-stones are instanced to reduce draw calls.
+The water uses a low-resolution planar reflection updated at most once per
+second on capable devices. Low-power devices use a tinted water surface.
+Repeated vegetation and stones are instanced to reduce draw calls. The
+aircraft loads first, followed by scenery and textures in the background.

@@ -4,8 +4,8 @@
   --muted: #c0cbd0;
   --accent: #f18b59;
   --line: rgba(236, 230, 217, .23);
-  --mono: "DM Mono", monospace;
-  --sans: Manrope, Arial, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; background: #14232d; }
@@ -37,6 +37,8 @@ body[data-phase="4"] .dusk { opacity: 1; }
 .scene-fallback #flight-canvas { display: none; }
 .fallback-plane { display: none; position: fixed; z-index: 2; pointer-events: none; width: min(36vw, 440px); right: 8vw; top: 38%; }
 .scene-fallback .fallback-plane { display: block; }
+.scene-loading .fallback-plane { display: block; z-index: 2; }
+.low-power .grain { display: none; }
 #flight-canvas { z-index: 2; display: block; }
 .scene-shade {
   z-index: 3;

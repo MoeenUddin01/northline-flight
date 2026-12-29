@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { addSource, instanceSource, loadBiplane, loadModel, cloneAnimated } from './asset-models.js';
+import { addSource, instanceSource, loadBiplane, loadModel, cloneAnimated, enableSceneDetails } from './asset-models.js';
 
 const vec = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -9,11 +9,27 @@ export function createFlightScene(canvas) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0x9ab7c4, 38, 145);
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 180);
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
+  const smallDevice = window.innerWidth < 700 || (navigator.hardwareConcurrency || 8) <= 4;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'high-performance' });
+  const gl = renderer.getContext();
+  const debugRenderer = gl.getExtension('WEBGL_debug_renderer_info');
+  const gpuName = debugRenderer ? gl.getParameter(debugRenderer.UNMASKED_RENDERER_WEBGL) : '';
+  const software = /swiftshader|llvmpipe|software/i.test(gpuName);
+  const lowPower = smallDevice || software;
+  document.body.classList.toggle('low-power', lowPower);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, software ? 0.65 : lowPower ? 0.85 : 1.25));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.95;
+  let dirty = true;
+  let aircraftLoaded = false;
+  const invalidate = () => { dirty = true; };
+  THREE.DefaultLoadingManager.onProgress = invalidate;
+  const planeModel = loadBiplane();
+  planeModel.then(() => enableSceneDetails()).catch(() => {});
+  const afterHero = callback => {
+    planeModel.then(() => window.setTimeout(callback, 1400)).catch(() => {});
+  };
   // Sample the sky portion of the CC0 panorama so the ground in the HDR
   // never appears behind the modeled landscape.
   const skyMaterial = new THREE.ShaderMaterial({
@@ -47,18 +63,20 @@ export function createFlightScene(canvas) {
   const skyDome = new THREE.Mesh(new THREE.SphereGeometry(130, 32, 16), skyMaterial);
   skyDome.renderOrder = -1000;
   scene.add(skyDome);
-  new RGBELoader().load('./assets/cloud-layers.hdr', sky => {
+  afterHero(() => new RGBELoader().load('./assets/cloud-layers.hdr', sky => {
     skyMaterial.uniforms.skyMap.value = sky;
     skyMaterial.uniforms.skyReady.value = 1;
-  }, undefined, error => console.warn('Cloud sky unavailable', error));
+    invalidate();
+  }, undefined, error => console.warn('Cloud sky unavailable', error)));
   const pmrem = new THREE.PMREMGenerator(renderer);
-  new RGBELoader().load('./assets/alps-field.hdr', hdr => {
+  afterHero(() => new RGBELoader().load('./assets/alps-field.hdr', hdr => {
     const environment = pmrem.fromEquirectangular(hdr);
     scene.environment = environment.texture;
     scene.environmentIntensity = 0.65;
     hdr.dispose();
     pmrem.dispose();
-  }, undefined, () => pmrem.dispose());
+    invalidate();
+  }, undefined, () => pmrem.dispose()));
   const skyLight = new THREE.HemisphereLight(0xd4e8f5, 0x526171, 1.35);
   scene.add(skyLight);
   const sun = new THREE.DirectionalLight(0xffd3a0, 2.5);
@@ -76,18 +94,13 @@ export function createFlightScene(canvas) {
     return object;
   }
   const standard = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.65, ...extra });
-  const enamel = standard(0xc85132, { roughness: 0.38, metalness: 0.12 });
-  const linen = standard(0xe4cda4, { roughness: 0.8 });
-  const metal = standard(0x273139, { roughness: 0.32, metalness: 0.55 });
-  const brass = standard(0xd3a35b, { roughness: 0.3, metalness: 0.65 });
-  const rubber = standard(0x20262b);
-  const white = standard(0xe9dfca);
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0x98c4d0, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.66 });
 
   const aircraft = new THREE.Group();
   scene.add(aircraft);
-  const planeReady = loadBiplane().then(model => {
+  const planeReady = planeModel.then(model => {
     aircraft.add(model);
+    aircraftLoaded = true;
+    invalidate();
     return model;
   }).catch(error => {
     console.error('The aircraft model could not be loaded', error);
@@ -129,7 +142,7 @@ export function createFlightScene(canvas) {
     const lake = Math.exp(-Math.pow((x - 15) / 6.5, 2));
     return 0.8 + 0.3 * Math.sin(x * 0.24) + lake * 3.8;
   }
-  const terrainGeometry = new THREE.PlaneGeometry(150, 70, 230, 130);
+  const terrainGeometry = new THREE.PlaneGeometry(150, 70, lowPower ? 110 : 160, lowPower ? 60 : 90);
   terrainGeometry.rotateX(-Math.PI / 2);
   terrainGeometry.translate(0, 0, -46);
   const positions = terrainGeometry.attributes.position;
@@ -168,8 +181,25 @@ export function createFlightScene(canvas) {
     terrainColors.setXYZ(i, shade.r, shade.g, shade.b);
   }
   const textureLoader = new THREE.TextureLoader();
-  const rockMap = textureLoader.load('./assets/rocky-diffuse.jpg');
-  const rockNormal = textureLoader.load('./assets/rocky-normal.jpg');
+  function deferredTexture(path, color) {
+    const placeholder = document.createElement('canvas');
+    placeholder.width = placeholder.height = 1;
+    const context = placeholder.getContext('2d');
+    context.fillStyle = color;
+    context.fillRect(0, 0, 1, 1);
+    const texture = new THREE.CanvasTexture(placeholder);
+    afterHero(() => textureLoader.load(path, loaded => {
+      // Reallocate GPU storage when replacing the 1×1 placeholder.
+      texture.dispose();
+      texture.image = loaded.image;
+      texture.needsUpdate = true;
+      loaded.dispose();
+      invalidate();
+    }, undefined, error => console.warn('Texture unavailable', path, error)));
+    return texture;
+  }
+  const rockMap = deferredTexture('./assets/rocky-diffuse.jpg', '#ffffff');
+  const rockNormal = deferredTexture('./assets/rocky-normal.jpg', '#8080ff');
   rockMap.colorSpace = THREE.SRGBColorSpace;
   for (const texture of [rockMap, rockNormal]) {
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
@@ -245,19 +275,29 @@ export function createFlightScene(canvas) {
       'gl_FragColor = vec4( mix( color * vec3( 0.32, 0.75, 0.74 ), base.rgb, 0.13 ) + ripple * 0.004, 1.0 );'
     )
   };
-  const water = new Reflector(waterGeometry, {
-    color: 0x43b5ac, textureWidth: 384, textureHeight: 256, clipBias: 0.003,
-    multisample: 0, shader: waterShader
-  });
+  const water = lowPower
+    ? new THREE.Mesh(waterGeometry, new THREE.MeshStandardMaterial({
+      color: 0x299e99, roughness: 0.25, metalness: 0.2
+    }))
+    : new Reflector(waterGeometry, {
+      color: 0x43b5ac, textureWidth: 192, textureHeight: 128, clipBias: 0.003,
+      multisample: 0, shader: waterShader
+    });
   water.rotation.x = -Math.PI / 2;
   water.position.y = -9.65;
   landscape.add(water);
-  const reflect = water.onBeforeRender;
-  let reflectionFrame = 0;
-  water.onBeforeRender = function (...args) {
-    // Reuse the reflection between updates to limit the second scene render.
-    if (reflectionFrame++ % 4 === 0) reflect.apply(this, args);
-  };
+  if (!lowPower) {
+    const reflect = water.onBeforeRender;
+    let lastReflection = -Infinity;
+    water.onBeforeRender = function (...args) {
+      // Refresh the reflection at most once per second.
+      const now = performance.now();
+      if (now - lastReflection > 1000) {
+        lastReflection = now;
+        reflect.apply(this, args);
+      }
+    };
+  }
 
   // A small airfield, with runway markings, hangars and a control tower.
   const airfield = new THREE.Group();
@@ -270,8 +310,8 @@ export function createFlightScene(canvas) {
     return m;
   }
   const grass = fieldMaterial(0x546758);
-  const fieldTexture = textureLoader.load('./assets/grass-diffuse.jpg');
-  const fieldNormal = textureLoader.load('./assets/grass-normal.jpg');
+  const fieldTexture = deferredTexture('./assets/grass-diffuse.jpg', '#aab689');
+  const fieldNormal = deferredTexture('./assets/grass-normal.jpg', '#8080ff');
   fieldTexture.colorSpace = THREE.SRGBColorSpace;
   for (const texture of [fieldTexture, fieldNormal]) {
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
@@ -283,7 +323,7 @@ export function createFlightScene(canvas) {
   grass.normalScale.set(0.3, 0.3);
   // Extend the airfield into the surrounding valley. The runway and buildings
   // sit on the level center while the outer slopes descend into the terrain.
-  const fieldGround = new THREE.PlaneGeometry(120, 90, 120, 90);
+  const fieldGround = new THREE.PlaneGeometry(120, 90, 64, 48);
   fieldGround.rotateX(-Math.PI / 2);
   fieldGround.translate(0, 0, -10);
   const groundPositions = fieldGround.attributes.position;
@@ -381,7 +421,7 @@ export function createFlightScene(canvas) {
   scene.add(flock);
   const birdMixers = [];
   loadModel('animated-crow.glb').then(gltf => {
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < (lowPower ? 2 : 5); i++) {
       const source = cloneAnimated(gltf.scene);
       const bounds = new THREE.Box3().setFromObject(source);
       const extent = bounds.getSize(new THREE.Vector3());
@@ -406,7 +446,7 @@ export function createFlightScene(canvas) {
   // Reuse a downloaded grass clump as an instanced ground cover.
   const grassMatrices = [];
   const grassTransform = new THREE.Object3D();
-  for (let i = 0; i < 700; i++) {
+  for (let i = 0; i < (lowPower ? 100 : 260); i++) {
     const x = -16.8 + hash(i, 42) * 33.6;
     const z = -6.8 + hash(i, 73) * 9.7;
     if (Math.abs(z) < 1.35 || (x > -8.2 && x < 0.5 && z > -6.8 && z < -3.1)) continue;
@@ -455,7 +495,7 @@ export function createFlightScene(canvas) {
   };
   instanceSource(airfield, 'nature-stone-large.glb', { size: 1, axis: 'x' }, rockMatrices, fadeMaterial).catch(console.warn);
   for (const [x, z, size] of [[-9, -7.2, 0.8], [9, -7.6, 0.65], [-12, -7.5, 0.7]]) {
-    addSource(airfield, 'boulder/boulder_01.gltf', { size, axis: 'x' }, [x, -0.06, z], registerFieldModel);
+    addSource(airfield, 'nature-stone-large.glb', { size, axis: 'x' }, [x, -0.06, z], registerFieldModel);
   }
 
   // Distant traffic shares the imported aircraft geometry.
@@ -506,6 +546,7 @@ export function createFlightScene(canvas) {
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    invalidate();
   }
   function render({ flight, bank, pitch, altitude, airfieldStrength, cloudStrength, profile, time, pointerX, pointerY, motion }) {
     meadowTime.value = time;
@@ -550,6 +591,7 @@ export function createFlightScene(canvas) {
     landscape.position.y = -3.0 * opening;
     skyMaterial.uniforms.skyAngle.value = 0.65 + flight * 0.32;
     skyMaterial.uniforms.warmth.value = 1 - daylightAmount + eveningAmount * 0.7;
+    water.visible = flight > 0.12;
     flock.visible = !mobile && flight > 0.08 && flight < 0.94;
     flock.scale.setScalar(0.7);
     flock.position.set(9 - flight * 14, 0.4 + Math.sin(flight * 5) * 0.7, -7 - flight * 3);
@@ -597,6 +639,8 @@ export function createFlightScene(canvas) {
     previousTime = time;
     cameraReady = true;
     renderer.render(scene, camera);
+    dirty = false;
+    if (aircraftLoaded) document.body.classList.remove('scene-loading');
   }
-  return { resize, render };
+  return { resize, render, invalidate, needsRender: () => dirty };
 }

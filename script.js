@@ -16,6 +16,7 @@ let motion = !reduced.matches;
 let target = 0, position = 0, elapsed = 0, lastTime = 0;
 let pointerX = 0, pointerY = 0, targetX = 0, targetY = 0;
 let scene;
+let lastRender = -Infinity, renderedPosition = NaN;
 
 function setMotion(enabled) {
   motion = enabled;
@@ -45,6 +46,10 @@ toggle.addEventListener('click', () => setMotion(!motion));
 reduced.addEventListener('change', event => setMotion(!event.matches));
 window.addEventListener('scroll', updatePage, { passive: true });
 window.addEventListener('resize', () => { updatePage(); if (scene) scene.resize(); });
+document.addEventListener('visibilitychange', () => {
+  lastTime = 0;
+  if (!document.hidden) scene?.invalidate();
+});
 window.addEventListener('pointermove', event => {
   targetX = (event.clientX / window.innerWidth - 0.5) * 0.5;
   targetY = (event.clientY / window.innerHeight - 0.5) * 0.5;
@@ -60,13 +65,18 @@ try {
 } catch (error) {
   console.warn('3D scene unavailable; showing the landscape fallback.', error);
   document.body.classList.add('scene-fallback');
+  document.body.classList.remove('scene-loading');
   toggle.disabled = true;
   toggle.innerHTML = '3D <span>UNAVAILABLE</span>';
 }
 
 function frame(timestamp) {
-  const delta = Math.min(0.05, (timestamp - lastTime) / 1000 || 0);
+  const delta = lastTime ? Math.min(0.1, (timestamp - lastTime) / 1000) : 0;
   lastTime = timestamp;
+  if (document.hidden) {
+    requestAnimationFrame(frame);
+    return;
+  }
   if (motion) {
     elapsed += delta;
     position += (target - position) * (1 - Math.exp(-delta * 7));
@@ -82,10 +92,16 @@ function frame(timestamp) {
   const airfieldStrength = Math.max(1 - smooth(0.23, 0.4, position), smooth(0.78, 0.97, position));
   const cloudStrength = 0.25 + 0.7 * smooth(0.18, 0.46, position) * (1 - smooth(0.67, 0.96, position));
   const profile = smooth(0.56, 0.7, position) * (1 - smooth(0.8, 0.94, position));
-  if (scene) scene.render({
-    flight, bank, pitch, altitude: climb, airfieldStrength, cloudStrength, profile,
-    time: elapsed, pointerX, pointerY, motion
-  });
+  const frameInterval = window.innerWidth < 700 ? 1000 / 24 : 1000 / 30;
+  const changed = position !== renderedPosition || scene?.needsRender();
+  if (scene && (motion || changed) && timestamp - lastRender >= frameInterval) {
+    scene.render({
+      flight, bank, pitch, altitude: climb, airfieldStrength, cloudStrength, profile,
+      time: elapsed, pointerX, pointerY, motion
+    });
+    lastRender = timestamp;
+    renderedPosition = position;
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
