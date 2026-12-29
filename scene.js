@@ -349,6 +349,7 @@ export function createFlightScene(canvas) {
   // A small airfield, with runway markings, hangars and a control tower.
   const airfield = new THREE.Group();
   scene.add(airfield);
+  const meadowTime = { value: 0 };
   const fieldMaterials = [];
   function fieldMaterial(color) {
     const m = standard(color, { transparent: true });
@@ -408,6 +409,20 @@ export function createFlightScene(canvas) {
   fieldGround.computeVertexNormals();
   grass.color.set(0xffffff);
   grass.vertexColors = true;
+  grass.onBeforeCompile = shader => {
+    shader.uniforms.meadowTime = meadowTime;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vMeadowPosition;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMeadowPosition = position.xz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float meadowTime; varying vec2 vMeadowPosition;')
+      .replace('#include <map_fragment>', `
+        #include <map_fragment>
+        float breezeLight = sin(vMeadowPosition.x * 0.32 + vMeadowPosition.y * 0.18 - meadowTime * 0.45)
+          * 0.65 + sin(vMeadowPosition.y * 0.47 + meadowTime * 0.3) * 0.35;
+        diffuseColor.rgb *= 1.0 + breezeLight * 0.055;
+      `);
+  };
   mesh(fieldGround, grass, airfield);
   mesh(new THREE.BoxGeometry(27, 0.045, 2.05), asphalt, airfield, [0, 0, 0]);
   for (let x = -12; x <= 12; x += 1.8) mesh(new THREE.BoxGeometry(0.85, 0.012, 0.06), markings, airfield, [x, 0.03, 0]);
@@ -513,6 +528,50 @@ export function createFlightScene(canvas) {
   }
   batchParts(aircraft);
   batchParts(airfield, true);
+
+  // Short meadow tufts bend from their roots in a slow passing breeze.
+  const bladePositions = [];
+  for (let blade = 0; blade < 7; blade++) {
+    const angle = blade * Math.PI * 2 / 7;
+    const x = Math.cos(angle) * 0.035, z = Math.sin(angle) * 0.035;
+    const dx = Math.cos(angle + 1.57) * 0.012, dz = Math.sin(angle + 1.57) * 0.012;
+    bladePositions.push(x - dx, 0, z - dz, x + dx, 0, z + dz,
+      x * 2.2, 0.11 + hash(blade, 12) * 0.08, z * 2.2);
+  }
+  const tuftGeometry = new THREE.BufferGeometry();
+  tuftGeometry.setAttribute('position', new THREE.Float32BufferAttribute(bladePositions, 3));
+  tuftGeometry.computeVertexNormals();
+  const tuftMaterial = fieldMaterial(0xffffff);
+  tuftMaterial.side = THREE.DoubleSide;
+  tuftMaterial.onBeforeCompile = shader => {
+    shader.uniforms.meadowTime = meadowTime;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float meadowTime;')
+      .replace('#include <begin_vertex>', `
+        #include <begin_vertex>
+        float gust = sin(instanceMatrix[3].x * 0.9 + instanceMatrix[3].z * 0.55 - meadowTime * 1.7);
+        transformed.x += (0.45 + gust * 0.55) * position.y * position.y * 2.0;
+      `);
+  };
+  const tuftSites = [];
+  for (let i = 0; i < 6500; i++) {
+    const x = -16.8 + hash(i, 42) * 33.6;
+    const z = -6.8 + hash(i, 73) * 9.7;
+    if (Math.abs(z) < 1.35 || (x > -8.2 && x < 0.5 && z > -6.2 && z < -4.4)) continue;
+    tuftSites.push([x, z]);
+  }
+  const tufts = new THREE.InstancedMesh(tuftGeometry, tuftMaterial, tuftSites.length);
+  const tuftTransform = new THREE.Object3D();
+  const tuftGreen = new THREE.Color(0x719447), tuftGold = new THREE.Color(0xb0a05c);
+  tuftSites.forEach(([x, z], i) => {
+    tuftTransform.position.set(x, -0.046, z);
+    tuftTransform.rotation.y = hash(x, z) * Math.PI * 2;
+    tuftTransform.scale.setScalar(0.65 + hash(z, x) * 0.7);
+    tuftTransform.updateMatrix();
+    tufts.setMatrixAt(i, tuftTransform.matrix);
+    tufts.setColorAt(i, tuftGreen.clone().lerp(tuftGold, noise(x * 0.3, z * 0.3)));
+  });
+  airfield.add(tufts);
 
   // Distant traffic shares the hero's geometry, with softer atmospheric colors.
   const trafficMaterials = new Map();
@@ -632,6 +691,7 @@ export function createFlightScene(canvas) {
     camera.updateProjectionMatrix();
   }
   function render({ flight, bank, pitch, altitude, airfieldStrength, cloudStrength, profile, time, pointerX, pointerY, motion }) {
+    meadowTime.value = time;
     const mobile = window.innerWidth < 700;
     const scale = mobile ? Math.min(0.66, 0.95 * window.innerWidth / window.innerHeight) : 0.88;
     const opening = 1 - THREE.MathUtils.smoothstep(flight, 0.02, 0.85);
