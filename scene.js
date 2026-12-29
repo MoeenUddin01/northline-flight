@@ -357,12 +357,58 @@ export function createFlightScene(canvas) {
   }
   const grass = fieldMaterial(0x546758), asphalt = fieldMaterial(0x35434b);
   const markings = fieldMaterial(0xd8cbb2), walls = fieldMaterial(0x79898c), roof = fieldMaterial(0x43545c), doors = fieldMaterial(0x33434b);
-  const fieldTexture = textureLoader.load('./assets/rocky-diffuse.jpg');
+  const meadowCanvas = document.createElement('canvas');
+  meadowCanvas.width = meadowCanvas.height = 256;
+  const meadowContext = meadowCanvas.getContext('2d');
+  const meadowPixels = meadowContext.createImageData(256, 256);
+  for (let y = 0; y < 256; y++) {
+    for (let x = 0; x < 256; x++) {
+      const i = (y * 256 + x) * 4;
+      const value = 190 + hash(x, y) * 45 + noise(x * 0.08, y * 0.08) * 15;
+      meadowPixels.data.set([value, value, value, 255], i);
+    }
+  }
+  meadowContext.putImageData(meadowPixels, 0, 0);
+  for (let i = 0; i < 9000; i++) {
+    const x = hash(i, 8) * 256, y = hash(i, 19) * 256;
+    meadowContext.strokeStyle = i % 3 ? 'rgba(85,100,72,0.23)' : 'rgba(255,244,205,0.35)';
+    meadowContext.beginPath();
+    meadowContext.moveTo(x, y);
+    meadowContext.lineTo(x + 1, y - 2 - hash(i, 31) * 3);
+    meadowContext.stroke();
+  }
+  const fieldTexture = new THREE.CanvasTexture(meadowCanvas);
   fieldTexture.colorSpace = THREE.SRGBColorSpace;
   fieldTexture.wrapS = fieldTexture.wrapT = THREE.RepeatWrapping;
-  fieldTexture.repeat.set(9, 3);
+  fieldTexture.repeat.set(32, 24);
   grass.map = fieldTexture;
-  mesh(new THREE.PlaneGeometry(32, 8), grass, airfield, [0, -0.04, -2.4], [-Math.PI / 2, 0, 0]);
+  // Extend the airfield into the surrounding valley. The runway and buildings
+  // sit on the level center while the outer slopes descend into the terrain.
+  const fieldGround = new THREE.PlaneGeometry(120, 90, 120, 90);
+  fieldGround.rotateX(-Math.PI / 2);
+  fieldGround.translate(0, 0, -10);
+  const groundPositions = fieldGround.attributes.position;
+  const groundColors = [];
+  const meadow = new THREE.Color(0x789250);
+  const dryGrass = new THREE.Color(0xa78c56);
+  const valley = new THREE.Color(0x496650);
+  for (let i = 0; i < groundPositions.count; i++) {
+    const x = groundPositions.getX(i), z = groundPositions.getZ(i);
+    const dx = Math.max(Math.abs(x) - 17, 0);
+    const dz = Math.max(-7 - z, z - 3, 0);
+    const distance = Math.hypot(dx, dz);
+    const slope = THREE.MathUtils.smoothstep(distance, 0, 27);
+    const variation = noise(x * 0.18, z * 0.18);
+    groundPositions.setY(i, -0.045 - 19 * slope + (variation - 0.5) * slope * (1 - slope) * 2);
+    const color = meadow.clone().lerp(dryGrass, noise(x * 0.09 + 3, z * 0.09) * 0.7)
+      .lerp(valley, slope * 0.7).multiplyScalar(0.85 + variation * 0.25);
+    groundColors.push(color.r, color.g, color.b);
+  }
+  fieldGround.setAttribute('color', new THREE.Float32BufferAttribute(groundColors, 3));
+  fieldGround.computeVertexNormals();
+  grass.color.set(0xffffff);
+  grass.vertexColors = true;
+  mesh(fieldGround, grass, airfield);
   mesh(new THREE.BoxGeometry(27, 0.045, 2.05), asphalt, airfield, [0, 0, 0]);
   for (let x = -12; x <= 12; x += 1.8) mesh(new THREE.BoxGeometry(0.85, 0.012, 0.06), markings, airfield, [x, 0.03, 0]);
   for (const z of [-0.91, 0.91]) mesh(new THREE.BoxGeometry(26, 0.012, 0.035), markings, airfield, [0, 0.03, z]);
