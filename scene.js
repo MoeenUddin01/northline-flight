@@ -466,6 +466,40 @@ export function createFlightScene(canvas) {
       i % 2 ? markings : lamp, windsock, [0.11 + i * 0.145, 1.29 - i * 0.024, 0], [0, 0, -Math.PI / 2 - 0.16]);
   }
 
+  // A compact airfield tug and supply carts give the apron a sense of scale.
+  const tractorPaint = fieldMaterial(0xd98b39);
+  const crateWood = fieldMaterial(0x97683e);
+  const tug = new THREE.Group();
+  tug.position.set(7.2, -0.035, -3.5);
+  tug.rotation.y = -0.18;
+  airfield.add(tug);
+  mesh(new THREE.BoxGeometry(0.92, 0.2, 0.47), doors, tug, [0, 0.22, 0]);
+  mesh(new THREE.BoxGeometry(0.46, 0.27, 0.45), tractorPaint, tug, [0.22, 0.42, 0]);
+  mesh(new THREE.BoxGeometry(0.18, 0.12, 0.29), doors, tug, [-0.27, 0.37, 0]);
+  mesh(new THREE.BoxGeometry(0.07, 0.18, 0.29), doors, tug, [-0.35, 0.46, 0]);
+  mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.25, 7), doors, tug, [-0.05, 0.46, 0], [0, 0, -0.35]);
+  mesh(new THREE.SphereGeometry(0.045, 8, 6), lamp, tug, [0.46, 0.44, 0.14]);
+  mesh(new THREE.SphereGeometry(0.045, 8, 6), lamp, tug, [0.46, 0.44, -0.14]);
+  for (const x of [-0.3, 0.29]) {
+    for (const z of [-0.27, 0.27]) {
+      mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.095, 12), doors, tug, [x, 0.14, z], [Math.PI / 2, 0, 0]);
+      mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.101, 10), tractorPaint, tug, [x, 0.14, z], [Math.PI / 2, 0, 0]);
+    }
+  }
+  mesh(new THREE.BoxGeometry(0.5, 0.045, 0.07), doors, tug, [-0.66, 0.16, 0]);
+  mesh(new THREE.BoxGeometry(0.76, 0.12, 0.49), tractorPaint, tug, [-1.18, 0.19, 0]);
+  for (const z of [-0.27, 0.27]) {
+    mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.09, 12), doors, tug, [-1.18, 0.13, z], [Math.PI / 2, 0, 0]);
+  }
+  mesh(new THREE.BoxGeometry(0.32, 0.27, 0.38), crateWood, tug, [-1.36, 0.38, 0]);
+  mesh(new THREE.BoxGeometry(0.27, 0.2, 0.31), crateWood, tug, [-1.03, 0.35, 0]);
+  for (const x of [-7.8, -7.4, -4.7]) {
+    mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.37, 12), tractorPaint, airfield, [x, 0.15, -3.9]);
+    for (const y of [0.04, 0.27]) {
+      mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.025, 12), doors, airfield, [x, y, -3.9]);
+    }
+  }
+
   // Small articulated birds travel in a loose formation in the middle distance.
   const flock = new THREE.Group();
   scene.add(flock);
@@ -573,6 +607,36 @@ export function createFlightScene(canvas) {
   });
   airfield.add(tufts);
 
+  // Weathered outcrops on the slopes beyond the mown airfield.
+  const rockShape = new THREE.DodecahedronGeometry(1, 1);
+  const rockPositions = rockShape.attributes.position;
+  for (let i = 0; i < rockPositions.count; i++) {
+    const x = rockPositions.getX(i), y = rockPositions.getY(i), z = rockPositions.getZ(i);
+    const roughness = 0.84 + hash(x * 8 + y, z * 8) * 0.24;
+    rockPositions.setXYZ(i, x * roughness, y * roughness, z * roughness);
+  }
+  rockShape.computeVertexNormals();
+  const outcropMaterial = fieldMaterial(0xffffff);
+  outcropMaterial.flatShading = true;
+  const outcrops = new THREE.InstancedMesh(rockShape, outcropMaterial, 110);
+  const rockTransform = new THREE.Object3D();
+  const granite = new THREE.Color(0x78796c), moss = new THREE.Color(0x68794e);
+  for (let i = 0; i < outcrops.count; i++) {
+    const x = -26 + hash(i, 101) * 52;
+    const z = i % 2 ? -8.5 - hash(i, 102) * 7 : 5 + hash(i, 103) * 9;
+    const distance = Math.hypot(Math.max(Math.abs(x) - 17, 0), Math.max(-7 - z, z - 3, 0));
+    const slope = THREE.MathUtils.smoothstep(distance, 0, 27);
+    const y = -0.045 - 19 * slope + (noise(x * 0.18, z * 0.18) - 0.5) * slope * (1 - slope) * 2;
+    const size = 0.12 + Math.pow(hash(i, 104), 2) * 0.68;
+    rockTransform.position.set(x, y - size * 0.16, z);
+    rockTransform.rotation.set(hash(i, 105) * 0.4, hash(i, 106) * Math.PI * 2, hash(i, 107) * 0.3);
+    rockTransform.scale.set(size * 1.4, size * 0.7, size);
+    rockTransform.updateMatrix();
+    outcrops.setMatrixAt(i, rockTransform.matrix);
+    outcrops.setColorAt(i, granite.clone().lerp(moss, hash(i, 108) * 0.65));
+  }
+  airfield.add(outcrops);
+
   // Distant traffic shares the hero's geometry, with softer atmospheric colors.
   const trafficMaterials = new Map();
   function distantMaterial(material) {
@@ -597,6 +661,34 @@ export function createFlightScene(canvas) {
     scene.add(plane);
     return { ...route, plane, prop: plane.getObjectByName('propeller') };
   });
+
+  // A fully modeled balloon drifts well behind the aircraft.
+  const balloon = new THREE.Group();
+  scene.add(balloon);
+  const envelopeProfile = [
+    [0.11, 0], [0.20, 0.18], [0.43, 0.4], [0.66, 0.68],
+    [0.75, 0.94], [0.70, 1.22], [0.50, 1.45], [0.23, 1.56], [0.01, 1.58]
+  ].map(([radius, y]) => new THREE.Vector2(radius, y));
+  const envelope = new THREE.LatheGeometry(envelopeProfile, 72);
+  const panelColors = [];
+  const panelPalette = [0xd65b37, 0xf1b64d, 0x328f95, 0xf1b64d].map(c => new THREE.Color(c));
+  for (let i = 0; i < envelope.attributes.position.count; i++) {
+    const panel = Math.floor(envelope.attributes.uv.getX(i) * 12) % panelPalette.length;
+    const color = panelPalette[panel];
+    panelColors.push(color.r, color.g, color.b);
+  }
+  envelope.setAttribute('color', new THREE.Float32BufferAttribute(panelColors, 3));
+  mesh(envelope, standard(0xffffff, { vertexColors: true, roughness: 0.8 }), balloon);
+  const wicker = standard(0x9d6940);
+  const rope = standard(0x6e5336);
+  mesh(new THREE.BoxGeometry(0.36, 0.26, 0.32), wicker, balloon, [0, -0.55, 0]);
+  mesh(new THREE.BoxGeometry(0.39, 0.045, 0.35), rope, balloon, [0, -0.42, 0]);
+  for (const x of [-1, 1]) {
+    for (const z of [-1, 1]) {
+      rod(balloon, [x * 0.15, -0.41, z * 0.13], [x * 0.09, 0.06, z * 0.09], 0.012, rope);
+    }
+  }
+  balloon.scale.setScalar(0.9);
 
   // Soft sprite clouds, drawn locally and reused at different depths.
   let seed = 19;
@@ -692,6 +784,9 @@ export function createFlightScene(canvas) {
   }
   function render({ flight, bank, pitch, altitude, airfieldStrength, cloudStrength, profile, time, pointerX, pointerY, motion }) {
     meadowTime.value = time;
+    balloon.position.set(-2 + Math.sin(time * 0.08) * 1.4 - flight * 5,
+      2.1 + Math.sin(time * 0.22) * 0.18, -23);
+    balloon.rotation.z = Math.sin(time * 0.3) * 0.025;
     const mobile = window.innerWidth < 700;
     const scale = mobile ? Math.min(0.66, 0.95 * window.innerWidth / window.innerHeight) : 0.88;
     const opening = 1 - THREE.MathUtils.smoothstep(flight, 0.02, 0.85);
