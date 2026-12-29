@@ -137,6 +137,7 @@ export function createFlightScene(canvas) {
   }
 
   const propeller = new THREE.Group();
+  propeller.name = 'propeller';
   propeller.position.x = 1.12;
   aircraft.add(propeller);
   const blade = mesh(new THREE.SphereGeometry(1, 14, 10), metal, propeller);
@@ -168,6 +169,7 @@ export function createFlightScene(canvas) {
     aircraft, [1.125, 0, 0], [0, Math.PI / 2, 0]);
 
   const trails = new THREE.Group();
+  trails.name = 'trails';
   aircraft.add(trails);
   const trailMaterial = new THREE.MeshBasicMaterial({ color: 0xf1d0a3, transparent: true, opacity: 0.18, depthWrite: false });
   for (const side of [-1, 1]) {
@@ -424,6 +426,30 @@ export function createFlightScene(canvas) {
   batchParts(aircraft);
   batchParts(airfield, true);
 
+  // Distant traffic shares the hero's geometry, with softer atmospheric colors.
+  const trafficMaterials = new Map();
+  function distantMaterial(material) {
+    if (!trafficMaterials.has(material)) {
+      const copy = material.clone();
+      if (copy.color) copy.color.lerp(new THREE.Color(0x879ca7), 0.38);
+      trafficMaterials.set(material, copy);
+    }
+    return trafficMaterials.get(material);
+  }
+  const traffic = [
+    { x: 3.8, y: 1.2, z: -14, scale: 0.38, speed: 0.85 },
+    { x: -1.8, y: 2.2, z: -23, scale: 0.29, speed: 0.62 }
+  ].map(route => {
+    const plane = aircraft.clone(true);
+    plane.traverse(part => {
+      if (part.isMesh) part.material = distantMaterial(part.material);
+    });
+    plane.getObjectByName('trails').visible = false;
+    plane.scale.setScalar(route.scale);
+    scene.add(plane);
+    return { ...route, plane, prop: plane.getObjectByName('propeller') };
+  });
+
   // Soft sprite clouds, drawn locally and reused at different depths.
   let seed = 19;
   function random() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
@@ -524,6 +550,17 @@ export function createFlightScene(canvas) {
     aircraft.scale.setScalar(scale);
     propeller.rotation.x = time * 26;
     propBlur.visible = motion;
+    traffic.forEach(({ plane, prop, x, y, z, speed }, i) => {
+      // Wrap well outside the camera frustum so aircraft enter and leave naturally.
+      const travel = ((x + time * speed + 48) % 96) - 48;
+      plane.position.set(
+        travel - flight * 5,
+        y + Math.sin(time * 0.6 + i * 2) * 0.12,
+        z
+      );
+      plane.rotation.set(Math.sin(time * 0.45 + i) * 0.08, 0, Math.sin(time * 0.55 + i) * 0.025, 'YXZ');
+      prop.rotation.x = time * (23 + i * 3);
+    });
     trailMaterial.opacity = 0.08 + 0.17 * Math.sin(flight * Math.PI);
     trails.visible = !mobile;
     landscape.position.x = -flight * 12;
